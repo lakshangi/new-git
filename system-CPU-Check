@@ -1,0 +1,65 @@
+
+#!/bin/bash
+
+# ======================================
+# Linux CPU Performance Monitoring
+# ======================================
+
+HOST=$(hostname)
+DATE=$(date '+%Y-%m-%d %H:%M:%S')
+
+echo "======================================"
+echo "       CPU HEALTH CHECK"
+echo "======================================"
+
+echo "Hostname : $HOST"
+echo "Date     : $DATE"
+
+# CPU Core Count
+echo -e "\n[1] CPU CORE INFORMATION"
+nproc
+
+# CPU Load Average
+echo -e "\n[2] CPU LOAD AVERAGE"
+uptime
+
+# CPU Utilization
+echo -e "\n[3] CPU UTILIZATION"
+
+read CPU_IDLE CPU_IOWAIT < <(
+    top -bn2 -d 1 | grep "Cpu(s)" | tail -1 |
+    awk -F',' '{
+        for(i=1;i<=NF;i++) {
+            if($i ~ /id/) idle=$i
+            if($i ~ /wa/) wait=$i
+        }
+        gsub(/[^0-9.]/,"",idle)
+        gsub(/[^0-9.]/,"",wait)
+        print idle, wait
+    }'
+)
+
+CPU_USAGE=$(awk -v idle="$CPU_IDLE" 'BEGIN {printf "%.2f",100-idle}')
+
+echo "CPU Usage : $CPU_USAGE %"
+echo "CPU Idle  : $CPU_IDLE %"
+echo "I/O Wait  : $CPU_IOWAIT %"
+
+# CPU Health Status
+awk -v cpu="$CPU_USAGE" 'BEGIN {
+    if(cpu >= 90)
+        print "Status    : CRITICAL"
+    else if(cpu >= 80)
+        print "Status    : WARNING"
+    else
+        print "Status    : NORMAL"
+}'
+
+# Top 5 CPU Consuming Processes
+echo -e "\n[4] TOP 5 CPU CONSUMING PROCESSES"
+
+ps -eo pid,user,comm,%cpu --sort=-%cpu | head -6
+
+echo -e "\n======================================"
+echo "       CPU CHECK COMPLETED"
+echo "======================================"
